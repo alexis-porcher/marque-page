@@ -1,7 +1,7 @@
 // Hors ligne : l'application est servie depuis le téléphone, puis mise à jour en arrière-plan.
-const C = 'app-v1', IMG = 'couvertures';
-const FILES = ['./', 'app.js', 'style.css', 'zxing.js', 'zxing_reader.wasm', 'manifest.webmanifest', 'sofia-sans.woff2', 'sofia-sans-condensed.woff2', 'literata.woff2', 'icon-180.png', 'icon-192.png'];
-self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
+const C = 'app-v2', IMG = 'couvertures';
+const FILES = ['./', 'app.js', 'style.css', 'zxing.js', 'zxing_reader.wasm', 'manifest.webmanifest', 'archivo.woff2', 'icon-180.png', 'icon-192.png'];
+self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== C && x !== IMG).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url);

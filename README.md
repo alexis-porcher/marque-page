@@ -22,4 +22,4 @@ Le jeton reste sur le téléphone et n'est pas inclus dans les exports. À son e
 Chaque copie est un commit : l'historique du dépôt permet de retrouver une version précédente.
 
 ## Mettre à jour
-Remplace les fichiers modifiés dans le dépôt. L'application prend la nouvelle version à la deuxième ouverture.
+Remplace les fichiers modifiés dans le dépôt. L'application prend la nouvelle version toute seule à l'ouverture suivante, sans toucher à tes données.

@@ -3,14 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' https://openlibrary.org https://www.googleapis.com https://api.github.com; media-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' https://openlibrary.org https://www.googleapis.com https://itunes.apple.com https://api.github.com; media-src 'self' blob:">
 <title>Marque-page</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Marque-page">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="theme-color" content="#D9E4E8" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#12283A" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#E9EBEE">
 <meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -19,12 +18,13 @@
 </head>
 <body>
 <main id="app" tabindex="-1"></main>
+<a id="fab" class="plus" href="#/ajouter" aria-label="Ajouter un livre"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></a>
 <nav id="nav" aria-label="Sections">
   <a href="#/" data-t="lectures">Lectures</a>
+  <a href="#/alire" data-t="alire">À lire</a>
   <a href="#/listes" data-t="listes">Listes</a>
-  <a href="#/ajouter" class="plus" aria-label="Ajouter un livre"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></a>
   <a href="#/citations" data-t="citations">Citations</a>
-  <a href="#/bilan" data-t="bilan">Bilan</a>
+  <a href="#/stats" data-t="stats">Stats</a>
 </nav>
 <div id="toast" role="status"></div>
 <script src="app.js"></script>
