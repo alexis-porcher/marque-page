@@ -250,3 +250,7 @@ nav a[aria-current]{background:var(--ink);color:#fff}
 .band.c3{background:var(--ink)}.band.c3 .sun{background:var(--red)}
 .band.c4{background:#fff;color:var(--ink)}.band.c4 .sun{background:var(--yellow)}
 #sort li{border-bottom:2px solid var(--ink)}#sort .item{border:0}
+/* Auteurs */
+.hero a.by{color:inherit;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px;display:inline-block;padding:6px 0}
+.band.who{margin-bottom:0;padding-bottom:22px}.band.who h1{position:relative;font-size:46px;margin-top:8px}.band.who h1.long{font-size:36px}.band.who p{position:relative;font-weight:600;margin-top:10px}
+.sugg.one{grid-template-columns:minmax(0,1fr)}
