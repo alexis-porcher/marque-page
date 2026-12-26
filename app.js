@@ -246,10 +246,12 @@ V.livre = id => {
   const b = S.books[id]; if (!b || b.del) return gone('#/', 'Lectures');
   const v = rating(b), rated = b.status !== 'lire' || b.readings.length;
   return `<button class="back" data-a="back">${icons.back}Retour</button>
-  <div class="hero" style="${col(b)}">${cover(b, 'big')}<div class="grow"><h1>${esc(b.title)}</h1><p>${esc(b.author)}</p>${b.pages ? `<p class="small">${esc(b.pages)} pages</p>` : ''}</div></div>
+  <div class="hero" style="${col(b)}"><button class="pickc" data-a="covers" aria-label="Changer la couverture">${cover(b, 'big')}<span>Changer</span></button><div class="grow"><h1>${esc(b.title)}</h1><p>${esc(b.author)}</p>${b.pages ? `<p class="small">${esc(b.pages)} pages</p>` : ''}</div></div>
+  <div id="cv"></div>
   <div class="seg" role="group" aria-label="Statut">${Object.entries(STATUS).map(([k, t]) => `<button data-a="status" data-v="${k}" aria-pressed="${b.status === k}">${t}</button>`).join('')}</div>
   ${rated ? `<div class="rate" style="margin-top:18px">${stars(v)}<output id="rv">${v == null ? '' : fr(v)}</output><button class="link" data-a="unrate" ${v == null ? 'hidden' : ''}>Effacer</button></div>` : ''}
   ${b.status === 'cours' ? `<div class="two">${field('page', 'Page actuelle', b.page, 'number', 'inputmode="numeric" min="0"')}${field('pages', 'Nombre de pages', b.pages, 'number', 'inputmode="numeric" min="1"')}</div>` : ''}
+  <h2>Résumé</h2><div id="sum" data-b="${b.id}">${b.sum ? sumHtml(b.sum) : ''}</div>
   <h2>Commentaire</h2><textarea data-f="comment" aria-label="Commentaire" placeholder="Ce que tu en as pensé">${esc(b.comment)}</textarea>
   <h2>Citations</h2>${b.quotes.map(q => `<article class="quote"><blockquote>${esc(q.text)}</blockquote><footer><span>${q.page ? `Page ${esc(q.page)}` : ''}</span><span><button class="link" data-a="share" data-b="${b.id}" data-q="${q.id}">Partager</button>&emsp;<button class="link" data-a="editq" data-q="${q.id}">Modifier</button></span></footer></article>`).join('')}
   <div id="qf"><div class="row"><button class="btn alt" data-a="editq">Ajouter une citation</button></div></div>
@@ -257,7 +259,7 @@ V.livre = id => {
   ${b.readings.length ? `<h2>${b.readings.length > 1 ? 'Mes lectures de ce livre' : 'Dates de lecture'}</h2>${b.readings.map((r, i) => `<div class="reading" data-r="${r.id}">${b.readings.length > 1 ? `<div class="rate"><b>${i ? (i === 1 ? '2e' : i + 1 + 'e') : '1re'} lecture</b>${r.rating != null ? stars(r.rating, 1) : ''}</div>` : ''}<div class="two"><label>Début<input type="date" data-rf="start" value="${esc(r.start)}"></label><label>Fin<input type="date" data-rf="end" value="${r.end.length > 4 ? esc(r.end) : ''}"></label></div>${r.end.length === 4 ? `<p class="small soft" style="margin-top:6px">Terminé en ${esc(r.end)}, jour non précisé.</p>` : ''}${b.readings.length > 1 ? `<button class="link" data-a="delread" data-r="${r.id}">Supprimer cette lecture</button>` : ''}</div>`).join('')}` : ''}
   ${b.status === 'lu' ? '<div class="row"><button class="btn alt" data-a="reread">Relire ce livre</button></div>' : ''}
   <details ${ui.openEdit === id ? 'open' : ''}><summary>Modifier la fiche</summary>${field('title', 'Titre', b.title)}${field('author', 'Auteur', b.author)}<div class="two">${field('pages', 'Pages', b.pages, 'number', 'inputmode="numeric"')}${field('isbn', 'ISBN', b.isbn, 'text', 'inputmode="numeric"')}</div>${field('reco', 'Conseillé par', b.reco)}
-  <div class="row"><button class="btn alt" data-a="covers">Chercher une couverture</button><button class="btn alt" data-a="photo">Photographier la couverture</button></div><div id="cv"></div>
+  ${/openapi\.bnf\.fr/.test(b.cover) ? `<p class="soft small" style="margin-top:12px">Couverture : Bibliothèque nationale de France, récupérée le ${new Date(b.coverAt || Date.now()).toLocaleDateString('fr-FR')}.</p>` : ''}
   <button class="btn danger" data-a="delbook" style="margin-top:14px">Supprimer ce livre</button></details>`;
 };
 
@@ -274,7 +276,7 @@ V.ajouter = lid => {
 V.reglages = () => {
   const all = books(), miss = all.filter(b => !b.cover);
   return `${backLink('#/', 'Lectures')}<div class="head"><h1>Réglages</h1></div>
-  <h2 style="margin-top:8px">Couvertures</h2>${jobHtml() || `<p>${all.length - miss.length} sur ${all.length} trouvées.</p>${miss.length ? `<p class="soft small" style="margin-top:6px">Sans couverture : ${esc(miss.map(b => b.title).join(', '))}.</p><div class="row"><button class="btn alt" data-a="enrich">Chercher les couvertures manquantes</button></div>` : ''}`}
+  <h2 style="margin-top:8px">Couvertures</h2>${jobHtml() || `<p>${all.length - miss.length} sur ${all.length} trouvées.</p>${miss.length ? `<p class="soft small" style="margin-top:6px">Sans couverture : ${esc(miss.map(b => b.title).join(', '))}.</p><div class="row"><button class="btn alt" data-a="enrich">Chercher les manquantes</button></div>` : ''}<div class="row"><button class="btn alt" data-a="redo">Améliorer toutes les couvertures</button></div>`}
   <h2>Sauvegarde</h2><p>Tes données sont sur ce téléphone. Exporte-les de temps en temps dans Fichiers ou iCloud Drive.</p><p class="soft small" style="margin-top:6px">${cfg.exported ? 'Dernier export le ' + new Date(cfg.exported).toLocaleDateString('fr-FR') + '.' : 'Aucun export pour l’instant.'}</p>
   <div class="row"><button class="btn" data-a="export">Exporter</button><button class="btn alt" data-a="import">Importer</button></div>
   <h2>Synchronisation automatique</h2>${cfg.token ? `<p>Reliée à ${esc(cfg.repo)}.</p><p class="soft small" id="syncs">${esc(syncMsg())}</p><div class="row"><button class="btn alt" data-a="sync">Synchroniser maintenant</button><button class="link" data-a="unsync">Déconnecter</button></div>`
@@ -292,6 +294,7 @@ function render(keep) {
   const f = $('#fab'); f.hidden = !['lectures', 'alire', 'listes', 'citations', 'stats'].includes(name); f.href = name === 'alire' ? '#/ajouter/alire' : '#/ajouter';
   if (keep) scrollTo(0, y); else { scrollTo(0, scrolls[location.hash] || 0); app.focus({ preventScroll: true }); }
   if (name === 'ajouter') { showResults(); }
+  if (name === 'livre' && book() && !book().del) fillSummary(book());
 }
 addEventListener('scroll', () => { if (cur === location.hash) scrolls[cur] = scrollY; }, { passive: true });
 addEventListener('hashchange', () => { cur = location.hash; if (/livre|ajouter|liste\//.test(cur)) scrolls[cur] = 0; ui.openEdit = null; render(); });
@@ -300,6 +303,7 @@ let lastW = innerWidth; addEventListener('resize', () => { if (innerWidth !== la
 const paint = b => { colors(); $$(`[data-c="${b.id}"]`).forEach(e => e.outerHTML = cover(b, e.dataset.k)); };
 const refresh = () => { if (!/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName) && !scanner) render(true); };
 let toastT; function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 3200); }
+document.addEventListener('load', e => { if (e.target.tagName === 'IMG' && e.target.closest('.cover') && /^https/.test(e.target.src)) navigator.serviceWorker?.controller?.postMessage({ keep: e.target.src }); }, true);
 // image absente : on garde la couverture typographique
 document.addEventListener('error', e => { if (e.target.tagName === 'IMG') e.target.remove(); }, true);
 
@@ -316,16 +320,26 @@ async function olSearch(q, n = 10, typing) {
 }
 async function gbSearch(q, n = 10) {
   const d = await getJson(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(isIsbn(q) ? 'isbn:' + q : plain(q))}&langRestrict=fr&maxResults=${n}${cfg.gkey ? '&key=' + encodeURIComponent(cfg.gkey) : ''}`);
-  return (d.items || []).map(({ volumeInfo: v }) => ({ title: v.title || '', alt: '', author: v.authors?.[0] || '', names: v.authors || [], pages: v.pageCount || null, cover: (v.imageLinks?.thumbnail || '').replace('http:', 'https:').replace('&edge=curl', ''), fr: true, isbn: v.industryIdentifiers?.find(i => i.type === 'ISBN_13')?.identifier || '' })).filter(x => x.title);
+  return (d.items || []).map(({ volumeInfo: v }) => ({ title: v.title || '', alt: '', author: v.authors?.[0] || '', names: v.authors || [], pages: v.pageCount || null, cover: (v.imageLinks?.thumbnail || '').replace('http:', 'https:').replace('&edge=curl', ''), fr: true, desc: v.description || '', pub: v.publisher || '', year: (v.publishedDate || '').slice(0, 4), isbn: v.industryIdentifiers?.find(i => i.type === 'ISBN_13')?.identifier || '' })).filter(x => x.title);
 }
 async function apSearch(q, n = 10) { // Apple Books, boutique française
   if (isIsbn(q)) return [];
   const d = await getJson(`https://itunes.apple.com/search?term=${encodeURIComponent(plain(q))}&media=ebook&entity=ebook&country=fr&limit=${n}&site=${encodeURIComponent(location.host)}`);
-  return (d.results || []).filter(x => x.trackName).map(x => ({ title: x.trackName, alt: '', author: x.artistName || '', names: [x.artistName || ''], pages: null, cover: (x.artworkUrl100 || '').replace(/\/\d+x\d+bb/, '/600x600bb'), fr: true, isbn: '' }));
+  return (d.results || []).filter(x => x.trackName).map(x => ({ title: x.trackName, alt: '', author: x.artistName || '', names: [x.artistName || ''], pages: null, cover: (x.artworkUrl100 || '').replace(/\/\d+x\d+bb/, '/600x600bb'), fr: true, isbn: '', price: x.price, year: '', desc: x.description || '' }));
 }
+async function bnfSearch(q, n = 10) { // catalogue général de la BnF, notices Dublin Core
+  const c = isIsbn(q) ? `bib.isbn all "${q}"` : `bib.anywhere all "${plain(q)}" and bib.doctype all "a"`, ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15000);
+  let x; try { const a = await fetch(`https://catalogue.bnf.fr/api/SRU?version=1.2&operation=searchRetrieve&recordSchema=dublincore&maximumRecords=${n * 2}&query=${encodeURIComponent(c)}`, { signal: ctl.signal }); if (!a.ok) throw Error('HTTP ' + a.status); x = new DOMParser().parseFromString(await a.text(), 'text/xml'); } finally { clearTimeout(t); }
+  return [...x.getElementsByTagNameNS('*', 'dc')].map(d => {
+    const g = k => [...d.getElementsByTagNameNS('*', k)].map(e => e.textContent.trim()), who = (g('creator')[0] || '').replace(/\s*\(.*$/, '').replace(/\.\s.*$/, '').split(',').map(z => z.trim()), author = who.length > 1 ? who[1] + ' ' + who[0] : who[0], ids = g('identifier').join(' ');
+    const isbn = isbn13((ids.match(/ISBN\s*([\dXx-]{10,17})/) || [])[1]), ark = (ids.match(/ark:\/12148\/cb\w+/) || [])[0], pages = +(g('format').join(' ').match(/(\d{2,4}) p\b/) || [])[1] || null;
+    return { title: (g('title')[0] || '').split(' / ')[0].replace(/\s*\[.*?\]/g, '').trim(), alt: '', author, names: [author], pages, cover: '', fr: true, isbn, ark, pub: g('publisher')[0] || '', year: (g('date')[0] || '').match(/\d{4}/)?.[0] || '' };
+  }).filter(z => z.title);
+}
+const isbn13 = v => { v = (v || '').replace(/[^\dXx]/g, ''); if (v.length === 13) return v; if (v.length !== 10) return ''; const b = '978' + v.slice(0, 9), k = [...b].reduce((a, c, i) => a + c * (i % 2 ? 3 : 1), 0); return b + (10 - k % 10) % 10; };
 /* Les fiches de lecture et résumés encombrent les résultats et ont de fausses couvertures */
 const STUDY = /fiche de lecture|analyse (de|du|d’|d')|résumé|questionnaire|commentaire composé|dossier|profil d|lepetitlitteraire|summary|study guide|sparknotes/i;
-const SRC = { ap: ['Apple Books', apSearch], ol: ['Open Library', olSearch], gb: ['Google Books', gbSearch] }, health = {}, cache = new Map();
+const SRC = { ap: ['Apple Books', apSearch], ol: ['Open Library', olSearch], gb: ['Google Books', gbSearch], bnf: ['Bibliothèque nationale de France', bnfSearch] }, health = {}, cache = new Map();
 async function ask(k, q, n, typing) {
   const id = [k, n, !!typing, norm(q)].join('|'); if (cache.has(id)) return cache.get(id);
   try { const r = (await SRC[k][1](q, n, typing)).filter(x => STUDY.test(q) || !STUDY.test(x.title + ' ' + x.author)); health[k] = 'répond'; if (cache.size > 200) cache.clear(); cache.set(id, r); return r; }
@@ -347,13 +361,14 @@ async function search(q) {
     showResults();
   }));
   if (n !== searchN) return; ui.busy = false; if (first) ui.results = [];
-  if (!ui.results.length) ui.serr = bad === 3 ? 'Les catalogues ne répondent pas. Vérifie ta connexion, ou saisis le livre à la main ci-dessous.' : 'Rien trouvé. Essaie avec le nom de l’auteur, ou saisis le livre à la main ci-dessous.';
+  if (!ui.results.length) ui.serr = bad === Object.keys(SRC).length ? 'Les catalogues ne répondent pas. Vérifie ta connexion, ou saisis le livre à la main ci-dessous.' : 'Rien trouvé. Essaie avec le nom de l’auteur, ou saisis le livre à la main ci-dessous.';
   showResults();
 }
+const peekHtml = (b, i) => `${b.sum ? sumHtml(b.sum) : b.sum === null ? '<p class="soft">Aucun résumé en français trouvé.</p>' : b.sumErr ? '<p class="soft">Résumé indisponible pour l’instant.</p>' : '<p class="soft">Recherche d’un résumé…</p>'}<button class="btn" data-a="pick" data-v="${i}">Ajouter ce livre</button>`;
 function showResults() {
   const out = $('#out'); if (!out) return; if (!ui.sq) { out.innerHTML = ''; return; } const q = norm(ui.sq), mine = q.length > 1 ? books().filter(b => norm(b.title + ' ' + b.author).includes(q)) : [];
   out.innerHTML = (mine.length ? `<h2>Dans ta bibliothèque</h2>${mine.map(b => `<button class="item" data-a="pickmine" data-v="${b.id}">${cover(b, 'mini')}<span class="grow"><b>${esc(b.title)}</b><span class="soft">${esc(b.author)}</span></span></button>`).join('')}` : '')
-    + (ui.results.length ? `<h2>Suggestions</h2>${ui.results.slice(0, 20).map((b, i) => `<button class="item" data-a="pick" data-v="${i}">${cover(b, 'mini')}<span class="grow"><b>${esc(b.title)}</b><span class="soft">${esc(b.author)}${b.pages ? `, ${b.pages} pages` : ''}</span></span></button>`).join('')}` : ui.serr ? `<p style="margin-top:20px">${ui.serr}</p>` : ui.busy ? '<p class="soft" style="margin-top:20px">Recherche…</p>' : '');
+    + (ui.results.length ? `<h2>Suggestions</h2>${ui.results.slice(0, 24).map((b, i) => mine.some(m => norm(m.title) === norm(b.title) && surname(m.author) === surname(b.author)) ? '' : `<div class="sugg"><button class="item" data-a="peek" data-v="${i}" aria-expanded="${b.open ? 'true' : 'false'}">${cover(b, 'mini')}<span class="grow"><b>${esc(b.title)}</b><span class="soft">${esc(b.author)}${b.pages ? `, ${b.pages} pages` : ''}</span></span></button><button class="add" data-a="pick" data-v="${i}" aria-label="Ajouter ${esc(b.title)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button>${b.open ? `<div class="peek">${peekHtml(b, i)}</div>` : ''}</div>`).join('')}` : ui.serr ? `<p style="margin-top:20px">${ui.serr}</p>` : ui.busy ? '<p class="soft" style="margin-top:20px">Recherche…</p>' : '');
 }
 function placed(b) { // après ajout : rejoint la liste demandée
   if (!b.cover) completeOne(b);
@@ -371,51 +386,100 @@ const titleOk = (a, b) => { const x = words(a), y = words(b); if (!x.length || !
 const match = (b, x) => (titleOk(b.title, x.title) || titleOk(b.title, x.alt)) && (!b.author || x.names.some(n => norm(n).split(' ').includes(surname(b.author))));
 const wait = ms => new Promise(r => setTimeout(r, ms));
 let apLast = 0;
-async function lookup(b, slow) { // cherche la meilleure couverture, française de préférence
-  const title = b.title.replace(/[,(]?\s*(tome|vol\.?|volume)\s+[\divxlc]+\)?\s*$/i, ''), who = surname(b.author), B = { ...b, title };
-  let down = 0, spare = '', pages = null, isbn = '';
-  const done = cover => ({ cover, pages, isbn, down });
-  try {
-    const qs = [`${title} ${who}`, words(title).join(' ') + ' ' + who]; let l = [], hit;
-    for (const q of qs) { l = await ask('ol', q, 8); hit = l.find(x => match(B, x)) || (who && l.find(x => x.names.some(n => norm(n).split(' ').includes(who)))); if (hit) break; }
-    if (hit) {
-      const sure = match(B, hit); if (sure) { pages = hit.pages; isbn = hit.isbn; } if (sure && hit.fr) return done(hit.cover);
-      if (sure) spare = hit.cover;
-      try { const e = await getJson(`https://openlibrary.org${hit.ol}/editions.json?limit=200`), f = (e.entries || []).filter(x => x.languages?.some(z => z.key === '/languages/fre') && titleOk(title, x.title)), c = f.find(x => x.covers?.[0] > 0); pages ||= f.find(x => x.number_of_pages)?.number_of_pages || null; if (c) return done(olCover(c.covers[0])); } catch { }
-    }
-  } catch { down++; }
-  for (const k of ['ap', 'gb']) try {
-    if (k === 'ap' && slow) { await wait(Math.max(0, apLast + 3100 - Date.now())); apLast = Date.now(); } // Apple limite à une vingtaine d'appels par minute
-    const l = (await ask(k, `${title} ${b.author}`, 8)).filter(x => match(B, x)), hit = l.find(x => x.cover); pages ||= l.find(x => x.pages)?.pages || null; if (hit) return done(hit.cover);
-  } catch { down++; }
-  return done(spare);
+/* On réunit les couvertures de plusieurs éditions, puis on les classe : grand éditeur français, bonnes proportions, image assez grande. */
+const HOUSE = /gallimard|folio|livre de poche|\blgf\b|flammarion|\bgf\b|points|seuil|10 ?18|pocket|j ?ai lu|actes sud|babel|grasset|minuit|albin michel|rivages|stock|laffont|calmann|belfond|julliard|fayard|plon|decouverte|l arche|\bpuf\b|presses universitaires|denoel|mercure de france|vauvert|\bcerf\b|payot|gallmeister|zulma|verdier|corti|libretto|phebus|losfeld|bourgois|bouquins|omnibus/;
+const bnfCover = x => `https://openapi.bnf.fr/couverture/image/image/recupererImage?${x.isbn ? 'EAN=' + x.isbn : 'idArk=' + x.ark}&couverture=1&taille=originale&largeur=600&hauteur=900`;
+const label = x => [x.pub && x.pub.replace(/\s*[(\[].*$/, '').split(/[;:]/)[0].trim(), x.year].filter(Boolean).join(', ');
+const prior = c => (HOUSE.test(norm(c.pub)) ? 30 : 0) + (c.fr ? 20 : 0) + ({ bnf: 14, ap: c.price >= 3 ? 24 : -25, gb: 0, ol: 6 }[c.src] || 0) + (c.year > '1995' ? 6 : 0);
+const seenImg = new Map();
+function probe(url) { // charge l'image pour connaître sa taille ; null si elle n'existe pas
+  if (!seenImg.has(url)) seenImg.set(url, new Promise(ok => { const i = new Image(), t = setTimeout(() => { seenImg.delete(url); ok(null); i.src = ''; }, 12000); i.onload = () => { clearTimeout(t); ok({ w: i.naturalWidth, h: i.naturalHeight }); }; i.onerror = () => { clearTimeout(t); ok(null); }; i.src = url; }));
+  return seenImg.get(url);
 }
-function apply(b, r) {
-  if (S.books[b.id] !== b || b.del) return false; const got = !b.cover && r.cover;
-  if (got) b.cover = r.cover; if (!b.pages && r.pages) b.pages = r.pages; if (!b.isbn && r.isbn) b.isbn = r.isbn;
-  if (r.down < 3) { (cfg.tried ||= {})[b.id] = Date.now(); saveCfg(); }
+const quality = z => { if (!z || z.w < 60) return null; const k = z.w / z.h; return (k > .56 && k < .8 ? 10 : k > .45 && k < .95 ? -10 : -45) + (z.w >= 380 ? 14 : z.w >= 240 ? 8 : z.w >= 150 ? 0 : -18); };
+async function gather(b, keys, slow) {
+  const title = b.title.replace(/[,(]?\s*(tome|vol\.?|volume)\s+[\divxlc]+\)?\s*$/i, ''), who = surname(b.author), B = { ...b, title }, out = [], info = { pages: null, isbn: '', down: 0 };
+  const add = (src, x) => { if (x.cover) out.push({ ...x, src, url: x.cover, text: label(x) }); if (x.isbn || x.ark) out.push({ ...x, src: 'bnf', url: bnfCover(x), text: label(x) }); };
+  await Promise.all(keys.map(async k => {
+    try {
+      if (k === 'ol') {
+        let hit; for (const q of [`${title} ${who}`, words(title).join(' ') + ' ' + who]) { const l = await ask('ol', q, 8); hit = l.find(x => match(B, x)) || (who && l.find(x => x.names.some(n => norm(n).split(' ').includes(who)))); if (hit) break; }
+        if (!hit) return; const sure = match(B, hit); if (sure) { info.pages ||= hit.pages; if (hit.cover) out.push({ ...hit, src: 'ol', url: hit.cover, text: '' }); }
+        const e = await getJson(`https://openlibrary.org${hit.ol}/editions.json?limit=300`);
+        for (const x of (e.entries || []).filter(x => x.languages?.some(z => z.key === '/languages/fre') && titleOk(title, x.title))) { info.pages ||= x.number_of_pages || null; add('ol', { fr: true, pub: (x.publishers || [])[0] || '', year: (x.publish_date || '').match(/\d{4}/)?.[0] || '', isbn: isbn13(x.isbn_13?.[0] || x.isbn_10?.[0]), cover: olCover(x.covers?.[0]) }); }
+      } else {
+        if (k === 'ap' && slow) { await wait(Math.max(0, apLast + 3100 - Date.now())); apLast = Date.now(); } // Apple limite à une vingtaine d'appels par minute
+        for (const x of (await ask(k, `${title} ${b.author}`, 10)).filter(x => match(B, x))) { info.pages ||= x.pages; add(k, x); }
+      }
+    } catch { info.down++; }
+  }));
+  if (b.isbn) out.push({ src: 'bnf', fr: true, pub: '', isbn: b.isbn, url: bnfCover(b), text: 'Ton édition', mine: 1 });
+  const seen = new Set(); info.list = out.filter(c => !seen.has(c.url) && seen.add(c.url)).map(c => ({ ...c, pre: prior(c) + (c.mine ? 12 : 0) })).sort((x, y) => y.pre - x.pre); return info;
+}
+async function best(list, max = 9) { // s'arrête dès qu'une image nettement bonne est trouvée
+  let top = null; for (const c of list.slice(0, max)) { if (top && c.pre + 24 <= top.score) break; const q = quality(await probe(c.url)); if (q != null && (!top || c.pre + q > top.score)) top = { ...c, score: c.pre + q }; } return top;
+}
+async function lookup(b, slow) {
+  const a = await gather(b, ['ol', 'bnf'], slow); let top = await best(a.list);
+  if (!top || top.score < 60) { const z = await gather(b, ['ap', 'gb'], slow), t2 = await best(z.list); a.pages ||= z.pages; a.down += z.down; if (t2 && (!top || t2.score > top.score)) top = t2; }
+  return { cover: top && top.score > -10 ? top.url : '', score: top?.score, isbn: top?.isbn || '', pages: a.pages, down: a.down };
+}
+function apply(b, r, replace) {
+  if (S.books[b.id] !== b || b.del) return false; const got = r.cover && r.cover !== b.cover && (!b.cover || (replace && !b.own));
+  if (got) { if (b.cover) b.old = b.cover; b.cover = r.cover; b.coverAt = today(); } if (!b.pages && r.pages) b.pages = r.pages; if (!b.isbn && r.isbn) b.isbn = r.isbn;
+  if (r.down < Object.keys(SRC).length) { (cfg.tried ||= {})[b.id] = Date.now(); saveCfg(); }
   if (got || r.pages) { touch(b); paint(b); } return !!got;
 }
 async function completeOne(b) { apply(b, await lookup(b)); }
-async function enrich(auto) {
-  if (job) return; const old = Date.now() - 7 * 864e5, todo = books().filter(b => !b.cover && !(auto === true && cfg.tried?.[b.id] > old)); if (!todo.length) return;
+async function enrich(auto, redo) {
+  if (job) return; const old = Date.now() - 7 * 864e5, todo = books().filter(b => redo ? !b.own && !/^data:/.test(b.cover) : !b.cover && !(auto === true && cfg.tried?.[b.id] > old)); if (!todo.length) return;
   job = { i: 0, n: todo.length }; let found = 0, fails = 0; refresh();
   for (const b of todo) {
-    const r = await lookup(b, true); if (apply(b, r)) found++;
-    fails = r.down === 3 ? fails + 1 : 0; job.i++; const j = $('#job'); if (j) j.textContent = `Recherche des couvertures : ${job.i} sur ${job.n}`;
+    const r = await lookup(b, true); if (apply(b, r, redo)) found++;
+    fails = r.down >= Object.keys(SRC).length ? fails + 1 : 0; job.i++; const j = $('#job'); if (j) j.textContent = `Recherche des couvertures : ${job.i} sur ${job.n}`;
     if (fails >= 3) break; await wait(1000);
   }
-  job = null; toast(fails >= 3 ? 'Les catalogues ne répondent pas. Nouvel essai à la prochaine ouverture.' : found ? `${pl(found, 'couverture')} ajoutée${found > 1 ? 's' : ''}` : 'Aucune nouvelle couverture trouvée'); refresh();
+  job = null; toast(fails >= 3 ? 'Les catalogues ne répondent pas. Nouvel essai à la prochaine ouverture.' : found ? `${pl(found, 'couverture')} ${redo ? 'changée' : 'ajoutée'}${found > 1 ? 's' : ''}` : 'Aucune nouvelle couverture trouvée'); refresh();
 }
 async function coverChoices(b) {
-  const out = $('#cv'); out.innerHTML = '<p style="margin-top:12px">Recherche…</p>'; const urls = new Set(), q = (b.title + ' ' + b.author).trim();
-  const [a, g, p] = await Promise.allSettled([ask('ol', q, 8), ask('gb', q, 10), ask('ap', q, 10)]);
-  const works = (a.value || []).filter(x => match(b, x));
-  for (const x of [...[...(p.value || []), ...(g.value || [])].filter(x => titleOk(b.title, x.title)), ...works]) if (x.cover) urls.add(x.cover);
-  if (works[0]?.ol) try { const e = await getJson(`https://openlibrary.org${works[0].ol}/editions.json?limit=200`); const f = (e.entries || []).filter(x => x.covers?.[0] > 0).sort((x, y) => (y.languages?.[0]?.key === '/languages/fre') - (x.languages?.[0]?.key === '/languages/fre')); f.slice(0, 24).forEach(x => urls.add(olCover(x.covers[0]))); } catch { }
-  if (!out.isConnected) return;
-  out.innerHTML = urls.size ? `<div class="grid" style="margin-top:14px">${[...urls].map(u => `<button data-a="setcover" data-v="${esc(u)}" aria-label="Choisir cette couverture">${cover({ ...b, cover: u })}</button>`).join('')}</div>` : '<p style="margin-top:12px">Aucune couverture trouvée. Tu peux photographier celle de ton exemplaire.</p>';
+  const box = $('#cv'); box.innerHTML = `<h2>Choisir la couverture</h2><p id="cvs" role="status">Recherche des éditions…</p><div class="choices" id="cvg"></div>
+    <div class="row"><button class="btn alt" data-a="photo">Photographier la mienne</button><button class="btn alt" data-a="closecv">Fermer</button></div>
+    <form data-s="link"><label>Ou coller l’adresse d’une image<input name="u" type="url" inputmode="url" placeholder="https://…" autocapitalize="off" autocorrect="off" required></label><div class="row"><button class="btn">Utiliser cette image</button></div></form>`;
+  box.scrollIntoView({ block: 'start' }); const g = $('#cvg'), items = [], have = new Set();
+  const put = (c, q) => { if (have.has(c.url) || !g.isConnected) return; have.add(c.url); const e = document.createElement('button'); e.dataset.a = 'setcover'; e.dataset.v = c.url; if (c.url === b.cover) e.setAttribute('aria-pressed', 'true'); e.innerHTML = `<img src="${esc(c.url)}" alt=""><span>${esc(c.url === b.cover ? 'Actuelle' : c.text || SRC[c.src]?.[0] || '')}</span>`; const sc = c.pre + q, i = items.findIndex(x => x.sc < sc); if (i < 0) { g.append(e); items.push({ sc, e }); } else { g.insertBefore(e, items[i].e); items.splice(i, 0, { sc, e }); } };
+  if (b.cover) put({ url: b.cover, pre: 999 }, 0); if (b.old) put({ url: b.old, pre: 998, text: 'Précédente' }, 0);
+  let n = 0; await Promise.all([['ol'], ['bnf'], ['ap'], ['gb']].map(async k => { const l = (await gather(b, k)).list.slice(0, 24); for (let i = 0; i < l.length; i += 5) await Promise.all(l.slice(i, i + 5).map(async c => { const q = quality(await probe(c.url)); if (q != null && q > -40) { put(c, q); n++; } })); }));
+  const s = $('#cvs'); if (s) s.textContent = n ? 'Touche celle que tu préfères.' : 'Aucune autre couverture trouvée. Photographie la tienne ou colle l’adresse d’une image.';
 }
+
+/* ---------- Résumés ---------- */
+/* Textes existants, sans IA : présentation de l'éditeur (Apple Books, Google Books), sinon introduction de Wikipédia. */
+function textOf(h) { const d = new DOMParser().parseFromString(String(h).replace(/<br\s*\/?>|<\/p>/gi, '\n'), 'text/html'); return d.body.textContent.replace(/[ \t\u00a0]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim(); }
+const isFrench = t => { const w = norm(t).split(' '), n = w.filter(x => /^(le|la|les|des|du|et|est|une|un|dans|qui|que|son|sa|ses|au|aux|par|pour)$/.test(x)).length; return w.length > 12 && n / w.length > .16; };
+const usable = t => t.length > 90 && isFrench(t) && !/dirigée par la lecture|ebook gratuit|édition numérique réalisée|format professionnel électronique/i.test(t);
+const cutText = t => { if (t.length <= 1400) return t; const c = t.slice(0, 1400), i = Math.max(c.lastIndexOf('. '), c.lastIndexOf('\n')); return c.slice(0, i > 700 ? i + 1 : 1400).trim() + ' […]'; };
+async function wikiSummary(b) {
+  const q = `${plain(b.title)} ${plain(b.author)}`.trim();
+  const d = await getJson('https://fr.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&generator=search&gsrlimit=5&gsrnamespace=0&prop=extracts|info&inprop=url&exintro=1&explaintext=1&exlimit=5&gsrsearch=' + encodeURIComponent(q));
+  const who = surname(b.author), l = (d.query?.pages || []).sort((x, y) => x.index - y.index).filter(p => p.extract && titleOk(b.title, p.title.replace(/\s*\(.*\)$/, '')) && !/\((film|série|album|chanson|opéra|homonymie|téléfilm|bande dessinée).*\)$/i.test(p.title) && (!who || norm(p.extract).includes(who)) && (/roman|nouvelle|pièce|théâtre|recueil|essai|livre|ouvrage|poème|récit|conte|texte|œuvre/i.test(p.extract)));
+  return l[0] ? { t: cutText(l[0].extract.replace(/\s*\n\s*/g, '\n').trim()), src: 'Wikipédia', url: l[0].fullurl } : null;
+}
+async function summary(b) {
+  const B = { ...b, title: b.title.replace(/[,(]?\s*(tome|vol\.?|volume)\s+[\divxlc]+\)?\s*$/i, '') }, own = b.desc && textOf(b.desc); if (own && usable(own)) return { t: cutText(own), src: 'l’éditeur' };
+  let ok = 0;
+  for (const k of ['ap', 'gb']) try { const l = (await ask(k, `${B.title} ${B.author}`, 10)).filter(x => match(B, x)).sort((x, y) => (y.price >= 3) - (x.price >= 3)); ok++; for (const x of l) { const t = textOf(x.desc); if (usable(t)) return { t: cutText(t), src: 'l’éditeur, via ' + SRC[k][0] }; } } catch { }
+  try { const w = await wikiSummary(B); ok++; if (w) return w; } catch { }
+  if (!ok) throw Error('hors connexion'); return null;
+}
+const sumHtml = z => { const [a, c] = z.t.length > 420 ? [z.t.slice(0, z.t.lastIndexOf(' ', 380)), 1] : [z.t, 0]; return `<p class="sum">${esc(c ? a + '…' : a)}</p>${c ? `<details class="more"><summary>Lire la suite</summary><p class="sum">${esc(z.t.slice(a.length).trim())}</p></details>` : ''}<p class="soft small">${z.src === 'Wikipédia' ? `D’après <a href="${esc(z.url)}" target="_blank" rel="noopener">Wikipédia</a>, licence CC BY-SA` : `Présentation de ${esc(z.src)}`}</p>`; };
+async function fillSummary(b, again) {
+  const el = () => { const e = $('#sum'); return e && e.dataset.b === b.id ? e : null; }; if (b.sum && !again) return;
+  if (!again && cfg.noSum?.[b.id] > Date.now() - 7 * 864e5) { if (el()) el().innerHTML = NOSUM; return; }
+  if (el()) el().innerHTML = '<p class="soft">Recherche d’un résumé…</p>';
+  try { const z = await summary(b); if (S.books[b.id] !== b || b.del) return; if (z) { b.sum = z; touch(b); } else { (cfg.noSum ||= {})[b.id] = Date.now(); saveCfg(); } if (el()) el().innerHTML = z ? sumHtml(z) : NOSUM; }
+  catch { if (el()) el().innerHTML = '<p class="soft">Résumé indisponible hors connexion.</p>'; }
+}
+const NOSUM = '<p class="soft">Aucun résumé en français trouvé.</p><button class="link" data-a="resum">Chercher à nouveau</button>';
 
 /* ---------- Code-barres ---------- */
 let scanner = null;
@@ -495,7 +559,9 @@ const A = {
   tonote: () => { ui.filter = 'noter'; ui.q = ''; location.hash = '#/'; },
   addto: e => { ui.addTo = e.dataset.v; $$('[data-a=addto]').forEach(x => x.setAttribute('aria-pressed', x === e)); },
   scan, stopscan: stopScan,
-  pick: e => { const x = ui.results[e.dataset.v]; placed(newBook({ title: x.title, author: x.author, pages: x.pages, cover: x.cover, isbn: x.isbn }, parts()[1] ? 'lire' : ui.addTo)); },
+  pick: e => { const x = ui.results[e.dataset.v]; placed(newBook({ title: x.title, author: x.author, pages: x.pages, cover: x.cover, isbn: x.isbn, ...(x.sum ? { sum: x.sum } : {}) }, parts()[1] ? 'lire' : ui.addTo)); },
+  peek: async e => { const b = ui.results[e.dataset.v]; b.open = !b.open; showResults(); if (b.open && b.sum === undefined) { b.sumErr = 0; try { b.sum = await summary(b); } catch { b.sumErr = 1; } if (ui.results.includes(b)) showResults(); } },
+  resum: () => fillSummary(book(), true),
   pickmine: e => { const b = S.books[e.dataset.v]; if (parts()[1]) placed(b); else location.hash = '#/livre/' + b.id; },
   status: e => { setStatus(book(), e.dataset.v); render(true); },
   unrate: () => { const b = book(); const r = b.readings.findLast(r => r.rating != null); if (r) r.rating = null; touch(b); render(true); },
@@ -509,9 +575,9 @@ const A = {
   cancelq: () => render(true),
   delq: e => { if (!confirm('Supprimer cette citation ?')) return; const b = book(); b.quotes = b.quotes.filter(q => q.id !== e.dataset.q); touch(b); render(true); },
   share: async e => { const b = S.books[e.dataset.b], q = b.quotes.find(x => x.id === e.dataset.q), text = `« ${q.text} »\n${[b.author, b.title, q.page && 'p. ' + q.page].filter(Boolean).join(', ')}`; try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); toast('Citation copiée'); } } catch { } },
-  covers: () => coverChoices(book()),
-  setcover: e => { const b = book(); b.cover = e.dataset.v; touch(b); ui.openEdit = null; render(); toast('Couverture changée'); },
-  photo: async () => { const b = book(), f = await pick('image/*', true); if (!f) return; try { const u = URL.createObjectURL(f), im = new Image(); im.src = u; await im.decode(); const k = Math.min(1, 420 / im.naturalWidth), c = document.createElement('canvas'); c.width = im.naturalWidth * k; c.height = im.naturalHeight * k; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); b.cover = c.toDataURL('image/jpeg', .75); touch(b); render(); toast('Couverture changée'); } catch { toast('Photo illisible'); } },
+  covers: () => coverChoices(book()), closecv: () => { $('#cv').innerHTML = ''; }, redo: () => { if (confirm('Rechercher de meilleures couvertures pour tous tes livres ? Celles que tu as choisies ou photographiées ne changent pas, et la précédente reste proposée.')) enrich(false, true); },
+  setcover: e => { const b = book(); if (b.cover && b.cover !== e.dataset.v) b.old = b.cover; b.cover = e.dataset.v; b.own = 1; b.coverAt = today(); touch(b); ui.openEdit = null; render(); toast('Couverture changée'); },
+  photo: async () => { const b = book(), f = await pick('image/*', true); if (!f) return; try { const u = URL.createObjectURL(f), im = new Image(); im.src = u; await im.decode(); const k = Math.min(1, 420 / im.naturalWidth), c = document.createElement('canvas'); c.width = im.naturalWidth * k; c.height = im.naturalHeight * k; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); b.cover = c.toDataURL('image/jpeg', .75); b.own = 1; touch(b); render(); toast('Couverture changée'); } catch { toast('Photo illisible'); } },
   delbook: () => { const b = book(); if (!confirm(`Supprimer « ${b.title} », avec ses notes et ses citations ?`)) return; S.books[b.id] = { id: b.id, del: true }; touch(S.books[b.id]); location.hash = '#/'; toast('Livre supprimé'); },
   dellist: e => { const l = S.lists[e.dataset.l]; if (!confirm(`Supprimer la liste « ${l.name} » ? Les livres restent dans ta bibliothèque.`)) return; S.lists[l.id] = { id: l.id, del: true, items: [] }; touch(S.lists[l.id]); location.hash = '#/listes'; toast('Liste supprimée'); },
   draw: e => { const it = listItems(S.lists[e.dataset.l]), b = it[Math.floor(Math.random() * it.length)]; $('#drawn').innerHTML = `<h2>Ta prochaine lecture</h2>${row(b)}`; $('#drawn').scrollIntoView({ block: 'center' }); },
@@ -527,6 +593,7 @@ document.addEventListener('submit', async e => {
     case 'manual': placed(newBook({ title: v('t'), author: v('a'), pages: +v('p') || null }, parts()[1] ? 'lire' : ui.addTo)); break;
     case 'newlist': { if (!v('n')) return; const l = { id: uid(), name: v('n'), items: [], added: Date.now() }; S.lists[l.id] = l; touch(l); location.hash = '#/liste/' + l.id; break; }
     case 'quote': { if (!v('x')) return; const b = book(), q = b.quotes.find(q => q.id === f.dataset.q); if (q) { q.text = v('x'); q.page = v('p'); } else b.quotes.push({ id: uid(), text: v('x'), page: v('p'), at: Date.now() }); touch(b); document.activeElement?.blur(); render(true); toast('Citation enregistrée'); break; }
+    case 'link': { const b = book(), u = v('u'); if (!/^https:\/\//.test(u) || !await probe(u)) { toast('Cette adresse ne donne pas d’image'); return; } if (b.cover) b.old = b.cover; b.cover = u; b.own = 1; touch(b); document.activeElement?.blur(); render(); toast('Couverture changée'); break; }
     case 'sync': { const b = $('.btn', f); b.disabled = true; $('#serr').textContent = ''; try { await connect(v('repo'), v('token')); render(true); toast('Synchronisation activée'); } catch (x) { $('#serr').textContent = x.message; b.disabled = false; } }
   }
 });
