@@ -19,7 +19,7 @@ Ne dépose pas `mes-lectures.json` dans ce dépôt public.
 4. Dans l'application : Réglages > Synchronisation automatique. Saisis `TON-NOM/mes-lectures` et le jeton.
 
 Le jeton reste sur le téléphone et n'est pas inclus dans les exports. À son expiration, crée-en un nouveau et reconnecte.
-Chaque copie est un commit : l'historique du dépôt permet de retrouver une version précédente.
+Chaque copie est un commit : pour revenir en arrière, ouvre l'historique de `lectures.json`, télécharge la version voulue, puis Réglages > Importer > « Restaurer ».
 
 ## Mettre à jour
 Remplace les fichiers modifiés dans le dépôt. L'application prend la nouvelle version toute seule à l'ouverture suivante, sans toucher à tes données.
