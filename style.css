@@ -70,9 +70,9 @@ button.pg{min-height:44px;font-size:16px;font-weight:700;text-decoration:underli
 .pgf>span{min-height:46px;display:flex;align-items:center;font-weight:600}
 .pgf .btn{min-height:46px;padding:6px 14px;background:#fff;color:var(--ink)}
 .strip .pgf .btn.done{background:var(--yellow)}
-.when{display:flex;align-items:center;gap:12px;font-size:17px}
-.when[hidden]{display:none}
-.when select{flex:1;margin:0}
+.when{margin-top:14px}
+.when label{display:flex;align-items:center;gap:12px;font-size:17px;margin-top:10px;white-space:nowrap}
+.when label>input,.when label>select{flex:1;min-width:0;margin:0}
 select{background-image:linear-gradient(45deg,transparent 50%,var(--ink) 50%),linear-gradient(-45deg,transparent 50%,var(--ink) 50%);background-size:8px 8px;background-position:calc(100% - 20px) 50%,calc(100% - 12px) 50%;background-repeat:no-repeat;padding-right:36px}
 .warn{border:3px solid var(--ink)}.warn .btn{margin-top:12px}.warn .row{margin-top:0}
 #alert{position:sticky;top:0;z-index:5;background:var(--ink);color:#fff;padding:calc(env(safe-area-inset-top) + 12px) 20px 12px;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;font-weight:600}
@@ -208,8 +208,11 @@ video{width:100%;background:#000;aspect-ratio:4/3;object-fit:cover;display:block
 .histo button:nth-child(n+7) i{background:var(--red)}
 .histo button:nth-child(n+9) i{background:var(--blue)}
 .histo.on button:not([aria-pressed=true]) i{opacity:.25}
-.hends{display:flex;justify-content:space-between;margin-top:8px}
-.hends svg{height:16px;fill:var(--ink)}
+.hends{display:flex;gap:5px;height:30px}
+.hends span{flex:1;min-width:0;position:relative}
+.hends i{position:absolute;left:calc(50% - 1.5px);top:0;width:3px;height:7px;background:var(--ink)}
+.hends svg{position:absolute;top:12px;height:15px;fill:var(--ink);left:50%;transform:translateX(-50%)}
+.hends span:last-child svg{left:auto;right:0;transform:none}
 .hb{display:grid;grid-template-columns:minmax(90px,38%) 1fr 28px;gap:10px;align-items:center;margin:9px 0;font-weight:600}
 .hb i{display:block;height:20px;background:var(--c)}
 
@@ -225,3 +228,25 @@ nav a[aria-current]{background:var(--ink);color:#fff}
 @media(prefers-reduced-motion:no-preference){.spine,.tile,.slab{transition:transform .12s}}
 
 .rate{row-gap:0}
+
+/* Couverture chargée : elle occupe l'affiche, le motif ne dépasse plus derrière */
+.cover:has(img) svg{display:none}
+.cover.art:has(img){height:178px}
+.tile b.long{font-size:17px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden;padding-top:0;margin-top:auto}
+.tile .art{margin-bottom:12px;flex:none}
+.hero h1.long{font-size:28px}.hero h1.xl{font-size:22px;line-height:1.02}
+/* Bandeaux de couleur sur les écrans qui étaient gris */
+.band.red,.band.own,.band.ink,.band.yel{margin-bottom:20px;padding-bottom:22px}
+.band.red h1,.band.ink h1{position:relative;font-size:62px;margin-top:22px}
+.band.yel h1{position:relative;font-size:50px;margin-top:22px;max-width:270px}
+.band.own h1{position:relative;font-size:50px;margin-top:8px}.band.own h1.long{font-size:36px}
+.band.own p,.band.ink p{position:relative;font-weight:600;margin-top:10px}.band .back{position:relative}
+.band.red .sun{background:var(--ink)}
+.band.ink{background:var(--ink)}.band.ink .sun{background:var(--red)}
+.band.ink:has(+.band.black){margin-bottom:0}.band.ink+.band.black{border-top:2px solid #fff}
+.band.yel{background:var(--yellow);color:var(--ink)}.band.yel .sun{background:var(--blue)}
+.band.c0{background:var(--blue)}.band.c1{background:var(--red)}.band.c1 .sun{background:var(--ink)}.band.c0 .sun{background:var(--red)}
+.band.c2{background:var(--yellow);color:var(--ink)}.band.c2 .sun{background:#fff}
+.band.c3{background:var(--ink)}.band.c3 .sun{background:var(--red)}
+.band.c4{background:#fff;color:var(--ink)}.band.c4 .sun{background:var(--yellow)}
+#sort li{border-bottom:2px solid var(--ink)}#sort .item{border:0}

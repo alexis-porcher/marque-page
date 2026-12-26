@@ -4,7 +4,8 @@ const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [..
 const app = $('#app');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-const norm = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/œ/g, 'oe').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const LETTERS = { œ: 'oe', æ: 'ae', ø: 'o', ł: 'l', đ: 'd', ß: 'ss', ı: 'i' };
+const norm = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[œæøłđßı]/g, c => LETTERS[c]).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const fr = n => String(n).replace('.', ',');
 const pl = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
 const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
@@ -90,6 +91,7 @@ function clean(d) {
       readings: arr(b.readings).map(r => ({ id: safe(r.id) ? r.id : uid(), start: okDate(r.start), end: okEnd(r.end), rating: okRate(r.rating), ...(r.stop ? { stop: true } : {}) })),
       quotes: arr(b.quotes).filter(q => str(q.text).trim()).map(q => ({ id: safe(q.id) ? q.id : uid(), text: str(q.text), page: str(q.page, 20), at: +q.at || 0 })) };
     if (b.e) x.e = when(b.e); if (b.own) x.own = 1; if (img(b.old)) x.old = b.old; if (okDate(b.coverAt)) x.coverAt = b.coverAt; if (b.del) { x.del = true; x.delAt = +b.delAt || Date.now(); }
+    if (x.status === 'lu' && !x.readings.some(r => r.end && !r.stop)) { const r = x.readings[x.readings.length - 1]; if (r && !r.stop) r.end = '0000'; else x.readings.push({ id: uid(), start: '', end: '0000', rating: null }); }
     if (b.sum && str(b.sum.t)) x.sum = { t: str(b.sum.t, 3000), src: str(b.sum.src, 100), ...(/^https:\/\//.test(b.sum.url) ? { url: b.sum.url } : {}) };
     out.books[id] = x;
   }
@@ -103,7 +105,7 @@ const lists = () => Object.values(S.lists).filter(l => !l.del && l.id !== 'alire
 const last = b => b.readings[b.readings.length - 1];
 const rating = b => { for (let i = b.readings.length; i--;) if (b.readings[i].rating != null) return b.readings[i].rating; return null; };
 const yearOf = r => r && r.end ? r.end.slice(0, 4) : '';
-const yLabel = y => y === '0000' ? 'Date inconnue' : y;
+const yLabel = y => y === '0000' ? 'Sans date' : y;
 const niceDay = d => new Date(d + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 const hits = (text, q) => { const t = norm(text); return norm(q).split(' ').every(w => t.includes(w)); }; // chaque mot, dans n'importe quel ordre
 const surname = a => norm(a).split(' ').pop();
@@ -184,7 +186,7 @@ function motif(b) { const t = norm(b.title), w = WORDS.find(([x]) => x.test(t)),
 
 /* ---------- Fragments ---------- */
 const cover = (b, cls = '') => `<span class="cover ${cls}" data-c="${esc(b.id)}" data-k="${cls}" style="${col(b)}">${motif(b)}${b.cover ? `<img src="${esc(b.cover)}" alt="" loading="lazy">` : ''}</span>`;
-const tile = b => { const v = rating(b); return `<a class="tile" href="#/livre/${b.id}" style="${col(b)}">${cover(b, 'art')}<b>${esc(b.title)}</b><span>${esc(shortName(b.author))}${v != null ? `<em aria-label="Note : ${fr(v)} sur 5">${fr(v)}</em>` : ''}</span></a>`; };
+const tile = b => { const v = rating(b); return `<a class="tile" href="#/livre/${b.id}" style="${col(b)}">${cover(b, 'art')}<b${b.title.length > 32 ? ' class="long"' : ''}>${esc(b.title)}</b><span>${esc(shortName(b.author))}${v != null ? `<em aria-label="Note : ${fr(v)} sur 5">${fr(v)}</em>` : ''}</span></a>`; };
 const STAR = 'M12 1.8l3 6.6 7.2.8-5.4 4.8 1.6 7.1L12 17.4l-6.4 3.7 1.6-7.1L1.8 9.2 9 8.4z';
 const starRow = [0, 1, 2, 3, 4].map(i => `<path transform="translate(${i * 24.5})" d="${STAR}"/>`).join('');
 function stars(v, small) {
@@ -212,6 +214,7 @@ function shelves(l, label, count) {
   return `<section class="shelfs"><h2 class="sr">${label}, ${count}</h2>${rows.map((r, i) => { const used = r.reduce((a, s) => a + s.w + 2, 0), room = W - used, end = i === rows.length - 1; return `<div class="books">${r.map(spine).join('')}${room > W * .18 ? `<div style="flex:${room} 1 ${room}px" class="gap">${room > 80 ? DECO[(i + +label || i) % 3] : ''}</div>` : ''}</div><div class="board" aria-hidden="true">${end ? `<b>${label}</b><span>${count}</span>` : ''}</div>`; }).join('')}</section>`;
 }
 const row = (b, extra = '', attr = '') => `<a class="item" href="#/livre/${b.id}" ${attr}>${cover(b, 'mini')}<span class="grow"><b>${esc(b.title)}</b><span class="soft">${esc(b.author)}</span>${extra}</span></a>`;
+const band = (cls, title, sub = '', back = '') => `<header class="band ${cls}"><i class="sun" aria-hidden="true"></i>${back}<h1${title.length > 18 ? ' class="long"' : ''}>${esc(title)}</h1>${sub ? `<p>${sub}</p>` : ''}</header>`;
 const backLink = (href, t) => `<a class="back" data-a="up" href="${href}">${icons.back}${t}</a>`;
 const quoteHtml = (q, b, big) => `<article class="quote ${big ? 'big' : ''}"><blockquote>${esc(q.text)}</blockquote><footer><a href="#/livre/${b.id}">${esc(b.title)}${b.author ? ', ' + esc(b.author) : ''}${q.page ? `, p. ${esc(q.page)}` : ''}</a><button class="link" data-a="share" data-b="${b.id}" data-q="${q.id}">Partager</button></footer></article>`;
 const field = (k, label, v, type = 'text', more = '') => `<label>${label}<input data-f="${k}" type="${type}" value="${esc(v)}" ${more}></label>`;
@@ -247,7 +250,7 @@ function warnHtml() {
   if ((cfg.edits || 0) < 15 || now - (cfg.exported || 0) < 21 * day || now < (cfg.snooze || 0)) return '';
   return `<div class="note warn"><p><b>${cfg.edits} changements</b> ${cfg.exported ? 'depuis ton dernier export' : 'et aucun export pour l’instant'}.</p><div class="row"><button class="btn" data-a="export">Exporter</button><button class="link" data-a="snooze">Plus tard</button></div></div>`;
 }
-const stateOf = b => { const r = last(b), v = rating(b); return b.status === 'lu' && r ? (r.end === '0000' ? 'Lu, date inconnue' : 'Lu en ' + yearOf(r)) + (v != null ? `, ${fr(v)} sur 5` : '') : STATUS[b.status]; };
+const stateOf = b => { const r = last(b), v = rating(b); return b.status === 'lu' && r ? (r.end === '0000' ? 'Lu, sans date' : 'Lu en ' + yearOf(r)) + (v != null ? `, ${fr(v)} sur 5` : '') : STATUS[b.status]; };
 V.piles = () => {
   const by = {}, q = norm(ui.q);
   if (q) { // la recherche porte sur toute la bibliothèque, quels que soient le statut et le filtre
@@ -271,7 +274,7 @@ V.piles = () => {
   }).join('');
 };
 
-V.listes = () => `<div class="head"><h1>Listes</h1></div>${lists().map((l, i) => { const it = listItems(l), c = PAL[[1, 2, 0, 4, 3][i % 5]]; return `<a class="slab" href="#/liste/${l.id}" style="--c:${c[0]};--t:${c[1]}"><b>${esc(l.name)}</b><span>${it.length ? pl(it.length, 'livre') : 'Vide'}</span><svg viewBox="0 0 100 68" aria-hidden="true">${ABSTRACT[hash(l.id) % ABSTRACT.length](c[2], c[3], c[4])}</svg></a>`; }).join('') || '<p>Regroupe tes livres par thème, par envie ou par période.</p>'}
+V.listes = () => `${band('red', 'Listes')}${lists().map((l, i) => { const it = listItems(l), c = PAL[[1, 2, 0, 4, 3][i % 5]]; return `<a class="slab" href="#/liste/${l.id}" style="--c:${c[0]};--t:${c[1]}"><b>${esc(l.name)}</b><span>${it.length ? pl(it.length, 'livre') : 'Vide'}</span><svg viewBox="0 0 100 68" aria-hidden="true">${ABSTRACT[hash(l.id) % ABSTRACT.length](c[2], c[3], c[4])}</svg></a>`; }).join('') || '<p>Regroupe tes livres par thème, par envie ou par période.</p>'}
   <form data-s="newlist"><label>Nouvelle liste<input name="n" required maxlength="80" placeholder="Vacances, polars, à offrir…"></label><div class="row"><button class="btn">Créer la liste</button></div></form>
   <h2>À explorer</h2><div id="ready">${ready ? readyHtml() : '<p class="soft">Chargement…</p>'}</div>`;
 
@@ -279,21 +282,30 @@ V.listes = () => `<div class="head"><h1>Listes</h1></div>${lists().map((l, i) =>
 let ready = null;
 const loadReady = async () => { if (!ready) ready = await getJson('listes.json'); return ready; };
 const keyOf = (t, a) => norm(t) + '|' + surname(a);
-const libKeys = () => new Map(books().map(b => [keyOf(b.title, b.author), b]));
+/* Reconnaître un livre malgré l'article, le sous-titre, un autre titre français ou une autre graphie du nom.
+   Dans listes.json, le 4e champ donne les autres titres ; « @ » y précède un autre nom d'auteur. */
+const bare = t => norm(t).replace(/^(le|la|les|l|un|une) (?=.)/, ''), titlesOf = t => [bare(t), bare(t.split(/\s*:\s|\s*\(/)[0])].filter(Boolean);
+const who = a => norm(a).split(' ').filter(w => w.length > 2 && !/^(the|von|van|del|saint|and|comte|lord)$/.test(w)).map(w => w.replace(/y/g, 'i').replace(/^dosto.*/, 'dosto').replace(/^tols?to.*/, 'tolsto'));
+const libKeys = () => { const m = new Map(); for (const b of books()) for (const t of new Set(titlesOf(b.title))) m.get(t)?.push(b) || m.set(t, [b]); return m; };
+function findIn(lib, x) {
+  const more = x[3] || [], names = [x[2], ...more.filter(a => a[0] === '@').map(a => a.slice(1))].flatMap(a => a.split(/ et |, /)).map(who).filter(a => a.length), found = [];
+  for (const t of new Set([x[1], ...more.filter(a => a[0] !== '@')].flatMap(titlesOf))) for (const b of lib.get(t) || []) { const w = who(b.author); if (!names.length || !w.length || names.some(n => w.includes(n[n.length - 1]) || n.includes(w[w.length - 1]))) found.push(b); }
+  return found.find(isRead) || found[0];
+}
 const isRead = b => b && b.readings.some(r => r.end && !r.stop);
 const slab = (href, name, sub, c, seed) => `<a class="slab" href="${href}" style="--c:${c[0]};--t:${c[1]}"><b>${esc(name)}</b><span>${sub}</span><svg viewBox="0 0 100 68" aria-hidden="true">${ABSTRACT[hash(seed) % ABSTRACT.length](c[2], c[3], c[4])}</svg></a>`;
-const readyHtml = () => { const lib = libKeys(); return ready.map((l, i) => { const head = l.g !== ready[i - 1]?.g ? `<h3>${esc(l.g)}</h3>` : '', n = l.items.filter(x => isRead(lib.get(keyOf(x[1], x[2])))).length; return head + slab('#/explorer/' + l.id, l.name, `${n ? `${n} sur ${l.items.length} lus` : pl(l.items.length, 'livre')}`, PAL[[2, 1, 4, 0, 3][i % 5]], l.id + 'x'); }).join(''); };
+const readyHtml = () => { const lib = libKeys(); return ready.map((l, i) => { const head = l.g !== ready[i - 1]?.g ? `<h3>${esc(l.g)}</h3>` : '', n = l.items.filter(x => isRead(findIn(lib, x))).length; return head + slab('#/explorer/' + l.id, l.name, `${n ? `${n} sur ${l.items.length} lus` : pl(l.items.length, 'livre')}`, PAL[[2, 1, 4, 0, 3][i % 5]], l.id + 'x'); }).join(''); };
 V.explorer = id => {
   const l = ready?.find(x => x.id === id); if (!ready) return `${backLink('#/listes', 'Listes')}<p class="soft">Chargement…</p>`; if (!l) return gone('#/listes', 'Listes');
-  const lib = libKeys(), all = l.items.map((x, i) => ({ y: x[0], t: x[1], a: x[2], i, b: lib.get(keyOf(x[1], x[2])) })), n = all.filter(x => isRead(x.b)).length, c = PAL[[2, 1, 4, 0, 3][ready.indexOf(l) % 5]];
+  const lib = libKeys(), all = l.items.map((x, i) => ({ y: x[0], t: x[1], a: x[2], i, b: findIn(lib, x) })), n = all.filter(x => isRead(x.b)).length, c = PAL[[2, 1, 4, 0, 3][ready.indexOf(l) % 5]];
   const shown = all.filter(x => ui.left ? !isRead(x.b) : true);
   return `<header class="band guide" style="background:${c[0]};color:${c[1]}">${backLink('#/listes', 'Listes')}<h1>${esc(l.name)}</h1><p>${esc(l.sub)}</p><p class="prog"><b>${n}</b> sur ${all.length} lus</p><span class="bar" style="background:${c[1]}33"><i style="width:${n / all.length * 100}%;background:${c[3]}"></i></span></header>
   <div class="seg" role="group" aria-label="Filtrer" style="margin-top:20px"><button data-a="left" data-v="" aria-pressed="${!ui.left}">Tous</button><button data-a="left" data-v="1" aria-pressed="${!!ui.left}">Pas encore lus</button></div>
   <div class="guidel">${shown.map(x => `<div class="gitem" data-i="${x.i}"><button class="gmain" data-a="gopen" data-v="${x.i}" aria-expanded="${ui.gopen === x.i}">${x.y ? `<em>${x.y}</em>` : ''}<span class="grow"><b>${esc(x.t)}</b><span class="soft">${esc(x.a)}</span></span></button>${x.b ? `<a class="have" href="#/livre/${x.b.id}">${STATUS[isRead(x.b) ? 'lu' : x.b.status]}</a>` : `<button class="add" data-a="gadd" data-v="${x.i}" aria-label="Ajouter ${esc(x.t)} à lire"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button>`}${ui.gopen === x.i ? `<div class="peek" id="gpeek">${gpeek(x)}</div>` : ''}</div>`).join('') || '<p style="margin-top:20px">Tu as tout lu. Bravo.</p>'}</div>`;
 };
 const guide = new Map(); // couverture et résumé déjà cherchés pendant cette session
-const gpeek = x => { const z = guide.get(keyOf(x.t, x.a)); return `<div class="gp">${z?.cover ? `<img src="${esc(z.cover)}" alt="">` : ''}<div class="grow">${!z || z.wait ? '<p class="soft">Recherche du résumé…</p>' : z.sum ? sumHtml(z.sum) : '<p class="soft">Aucun résumé en français trouvé.</p>'}</div></div>${x.b ? `<a class="btn" href="#/livre/${x.b.id}">Ouvrir la fiche</a>` : `<div class="row"><button class="btn" data-a="gadd" data-v="${x.i}">À lire</button></div><label>Déjà lu, en<select data-gy="${x.i}"><option value="">Choisir l’année</option>${yearOpts('')}</select></label>`}`; };
-const gItem = i => { const x = ready.find(l => l.id === parts()[1]).items[i]; return { y: x[0], t: x[1], a: x[2], i: +i, b: libKeys().get(keyOf(x[1], x[2])) }; };
+const gpeek = x => { const z = guide.get(keyOf(x.t, x.a)); return `<div class="gp">${z?.cover ? `<img src="${esc(z.cover)}" alt="">` : ''}<div class="grow">${!z || z.wait ? '<p class="soft">Recherche du résumé…</p>' : z.sum ? sumHtml(z.sum) : '<p class="soft">Aucun résumé en français trouvé.</p>'}</div></div>${x.b ? `<a class="btn" href="#/livre/${x.b.id}">Ouvrir la fiche</a>` : `<div class="row"><button class="btn" data-a="gadd" data-v="${x.i}">À lire</button></div><label>Déjà lu, en<select data-gy="${x.i}"><option value="">Choisir l’année</option>${yearOpts('')}</select></label><button class="link" data-a="gnodate" data-v="${x.i}">Déjà lu, sans date</button>`}`; };
+const gItem = i => { const x = ready.find(l => l.id === parts()[1]).items[i]; return { y: x[0], t: x[1], a: x[2], i: +i, b: findIn(libKeys(), x) }; };
 function gAdd(i, year) {
   const x = gItem(i), z = guide.get(keyOf(x.t, x.a)) || {}, b = newBook({ title: x.t, author: x.a, cover: z.cover || '', ...(z.sum ? { sum: z.sum } : {}) }, 'lire');
   if (year) { b.readings = [{ id: uid(), start: '', end: year, rating: null }]; b.status = 'lu'; touch(b); }
@@ -303,7 +315,7 @@ V.alire = () => V.liste('alire');
 V.liste = id => {
   const l = id === 'alire' ? alire() : S.lists[id]; if (!l || l.del) return gone('#/listes', 'Listes');
   const it = listItems(l);
-  return `${id === 'alire' ? `<header class="band blue"><i class="sun" aria-hidden="true"></i><h1>À lire</h1><p>${it.length ? pl(it.length, 'livre') + ' en attente' : 'Rien en attente'}</p></header>` : `${backLink('#/listes', 'Listes')}<div class="head"><h1>${esc(l.name)}</h1></div>`}
+  return `${id === 'alire' ? band('blue', 'À lire', it.length ? pl(it.length, 'livre') + ' en attente' : 'Rien en attente') : band('own c' + Math.max(0, lists().indexOf(l)) % 5, l.name, it.length ? `${pl(it.length, 'livre')}${it.some(isRead) ? `, dont ${it.filter(isRead).length} lu${it.filter(isRead).length > 1 ? 's' : ''}` : ''}` : 'Liste vide', backLink('#/listes', 'Listes'))}
   ${it.length ? `<ol id="sort" data-l="${l.id}">${it.map(b => `<li data-id="${b.id}" style="display:flex;align-items:center">${row(b, b.reco ? `<br><span class="small soft">Conseillé par ${esc(b.reco)}</span>` : id !== 'alire' ? `<br><span class="small soft">${STATUS[b.status]}</span>` : '')}<button class="handle" aria-label="Déplacer ${esc(b.title)} (flèches haut et bas)">${icons.grip}</button></li>`).join('')}</ol>` : `<p>${id === 'alire' ? 'Aucun livre à lire. Ajoute ceux qui te tentent, puis classe-les dans l’ordre que tu veux.' : 'Cette liste est vide. Ajoute un livre du catalogue ou de ta bibliothèque.'}</p>`}
   <div class="row"><a class="btn" href="#/ajouter/${l.id}">Ajouter un livre</a>${it.length > 1 ? `<button class="btn alt" data-a="draw" data-l="${l.id}">Tirer au sort</button>` : ''}</div><div id="drawn" aria-live="polite"></div>
   ${id !== 'alire' ? `<details><summary>Modifier la liste</summary><label>Nom<input data-ln="${l.id}" value="${esc(l.name)}"></label><button class="btn danger" data-a="dellist" data-l="${l.id}">Supprimer la liste</button></details>` : ''}`;
@@ -311,9 +323,9 @@ V.liste = id => {
 
 const allQuotes = () => books().flatMap(b => b.quotes.map(q => ({ q, b }))).sort((a, b) => b.q.at - a.q.at);
 V.citations = () => {
-  const all = allQuotes(); if (!all.length) return '<div class="head"><h1>Citations</h1></div><p>Aucune citation pour l’instant. Ouvre un livre et touche « Ajouter une citation ».</p>';
+  const all = allQuotes(); if (!all.length) return band('ink', 'Citations') + '<p>Aucune citation pour l’instant. Ouvre un livre et touche « Ajouter une citation ».</p>';
   const d = all[hash(today()) % all.length];
-  return `<div class="head"><h1>Citations</h1></div>${all.length > 2 ? `<div class="band black">${quoteHtml(d.q, d.b, 1)}</div>` : ''}<div style="margin-top:22px"><input type="search" data-live="find" placeholder="Chercher dans ${pl(all.length, 'citation')}" aria-label="Chercher une citation" value="${esc(ui.find)}"></div><div id="res">${V.quotes()}</div>`;
+  return `${band('ink', 'Citations', all.length > 2 ? '' : pl(all.length, 'citation'))}${all.length > 2 ? `<div class="band black">${quoteHtml(d.q, d.b, 1)}</div>` : ''}<div style="margin-top:22px"><input type="search" data-live="find" placeholder="Chercher dans ${pl(all.length, 'citation')}" aria-label="Chercher une citation" value="${esc(ui.find)}"></div><div id="res">${V.quotes()}</div>`;
 };
 V.quotes = () => { const f = norm(ui.find), l = allQuotes().filter(({ q, b }) => !f || hits(q.text + ' ' + b.title + ' ' + b.author, f)); return l.map(x => quoteHtml(x.q, x.b)).join('') || '<p class="soft" style="margin-top:20px">Aucune citation ne correspond.</p>'; };
 
@@ -335,7 +347,7 @@ V.stats = () => {
   <h2>Mes notes</h2><p>${noted.length ? `${fr(avg)} en moyenne sur ${pl(noted.length, 'livre')} noté${noted.length > 1 ? 's' : ''}` : 'Note un livre pour poser le premier disque'}</p>
   <p class="hcap" role="status">${open ? `${stars(ui.bar / 2, 1)}<b>${fr(ui.bar / 2)}</b><span>${pl(open.length, 'livre')}</span>` : noted.length ? '<span>Touche une colonne pour le détail</span>' : ''}</p>
   <div class="histo ${open ? 'on' : ''}" style="--n:${hm}">${h.map((l, i) => `<button data-a="bar" data-v="${i}" ${l.length ? '' : 'disabled'} aria-pressed="${!!open && ui.bar === i}" aria-label="${fr(i / 2)} sur 5 : ${pl(l.length, 'livre')}">${'<i></i>'.repeat(l.length)}</button>`).join('')}</div>
-  <div class="hends" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${STAR}"/></svg><svg viewBox="0 0 122 24">${starRow}</svg></div>
+  <div class="hends" aria-hidden="true">${h.map((_, i) => `<span>${i && !(i % 2) ? `<i></i>${i === 2 || i === 10 ? `<svg viewBox="0 0 ${i === 2 ? 24 : 122} 24">${i === 2 ? `<path d="${STAR}"/>` : starRow}</svg>` : ''}` : ''}</span>`).join('')}</div>
   ${open ? `<div id="open">${open.map(b => row(b)).join('')}</div>` : ''}
   ${uniq.length > noted.length ? `<p style="margin-top:14px">${pl(uniq.length - noted.length, 'livre')} à noter. <button class="link" data-a="tonote">Noter mes livres</button></p>` : ''}
   ${ys.length ? `<h2>Livres par année</h2>${ys.map(v => `<div class="hb"><span>${yLabel(v)}</span><i style="--c:#161616;width:${perY[v].size / ym * 100}%"></i><span>${perY[v].size}</span></div>`).join('')}` : ''}
@@ -343,20 +355,24 @@ V.stats = () => {
   ${withP.length ? `<h2>Pages</h2><p>${pages.toLocaleString('fr-FR')} pages${withP.length < uniq.length ? `, d’après ${withP.length} livres sur ${uniq.length} dont le nombre de pages est connu` : ''}.</p>` : ''}`;
 };
 
-const yearOpts = v => { const c = +today().slice(0, 4), l = Array.from({ length: 80 }, (_, i) => String(c - i)); if (v && v !== '0000' && !l.includes(v)) l.push(v); return ['0000', ...l].map(y => `<option value="${y}" ${y === v ? 'selected' : ''}>${yLabel(y)}</option>`).join(''); };
+const yearOpts = v => { const c = +today().slice(0, 4), l = Array.from({ length: 80 }, (_, i) => String(c - i)); if (v && v !== '0000' && !l.includes(v)) l.push(v); return l.map(y => `<option value="${y}" ${y === v ? 'selected' : ''}>${yLabel(y)}</option>`).join(''); };
 const gone = (h, t) => `${backLink(h, t)}<p style="margin-top:20px">Cet élément n’existe plus.</p>`;
-const whenOpts = r => `<option value="${today()}" ${r.end === today() ? 'selected' : ''}>Aujourd’hui</option>${r.end.length > 4 && r.end !== today() ? `<option value="${r.end}" selected>${niceDay(r.end)}</option>` : ''}${yearOpts(r.end.length === 4 ? r.end : '')}`;
+/* Fin de lecture : un jour précis, une année seule, ou rien. Dans les trois cas le livre compte comme lu. */
+const whenMode = e => e === '0000' ? 'rien' : e.length > 4 ? 'jour' : 'annee';
+const whenBox = (id, end, label = 'Fini') => { const m = whenMode(end); return `<div class="when" data-when="${id}"><div class="seg" role="group" aria-label="${label}">${[['jour', 'Date'], ['annee', 'Année'], ['rien', 'Sans date']].map(([k, t]) => `<button type="button" data-a="wmode" data-r="${id}" data-v="${k}" aria-pressed="${m === k}">${t}</button>`).join('')}</div>${m === 'jour' ? `<label>${label} le<input type="date" max="${today()}" data-rf="end" value="${esc(end)}"></label>` : m === 'annee' ? `<label>${label} en<select data-ry="${id}">${yearOpts(end)}</select></label>` : label === 'Fini' ? '<p class="soft small" style="margin-top:8px">Compté parmi tes livres lus, sans année.</p>' : ''}</div>`; };
+const wkeep = {}; // dernier jour et dernière année choisis, pour revenir en arrière sans ressaisir
+function whenTo(id, end, mode) { const k = wkeep[id] ||= {}; if (end !== '0000') { k.annee = end.slice(0, 4); if (end.length > 4) k.jour = end; } return mode === 'rien' ? '0000' : mode === 'annee' ? k.annee || today().slice(0, 4) : k.jour?.slice(0, 4) === (k.annee || k.jour?.slice(0, 4)) ? k.jour || today() : today(); }
 const qForm = (b, d) => `<form data-s="quote" data-q="${esc(d.q || '')}"><label>Citation<textarea name="x" required>${esc(d.x)}</textarea></label><p class="small soft" style="margin-top:6px">Pour la copier depuis le livre : touche le champ, puis « Scanner le texte » dans le menu de l’iPhone.</p><label>Page<input name="p" inputmode="numeric" value="${esc(d.p)}"></label><div class="row"><button class="btn">Enregistrer</button><button type="button" class="link" data-a="cancelq">Annuler</button>${d.q ? `<button type="button" class="btn danger" data-a="delq" data-q="${esc(d.q)}">Supprimer</button>` : ''}</div></form>`;
 V.livre = id => {
   const b = S.books[id]; if (!b || b.del) return gone('#/', 'Lectures');
   const l = last(b), v = l ? l.rating : null, before = l && v == null && b.readings.length > 1 ? rating(b) : null, done = b.status === 'lu' || b.status === 'stop';
   const sum = `<div id="sum" data-b="${b.id}">${b.sum ? sumHtml(b.sum) : ''}</div>`;
   return `<button class="back" data-a="back">${icons.back}Retour</button>
-  <div class="hero" style="${col(b)}"><button class="pickc" data-a="covers" aria-label="Changer la couverture">${cover(b, 'big')}<span>Changer</span></button><div class="grow"><h1>${esc(b.title)}</h1><p>${esc(b.author)}</p>${b.pages ? `<p class="small">${b.pages} pages</p>` : ''}</div></div>
+  <div class="hero" style="${col(b)}"><button class="pickc" data-a="covers" aria-label="Changer la couverture">${cover(b, 'big')}<span>Changer</span></button><div class="grow"><h1${b.title.length > 60 ? ' class="xl"' : b.title.length > 28 ? ' class="long"' : ''}>${esc(b.title)}</h1><p>${esc(b.author)}</p>${b.pages ? `<p class="small">${b.pages} pages</p>` : ''}</div></div>
   <div id="cv"></div>
   <div class="seg" role="group" aria-label="Statut">${Object.entries(STATUS).map(([k, t]) => `<button data-a="status" data-v="${k}" aria-pressed="${b.status === k}">${t}</button>`).join('')}</div>
   ${l ? `<div class="rate" style="margin-top:14px">${stars(v)}<output id="rv">${v == null ? '' : fr(v)}</output><button class="link" data-a="unrate" ${v == null ? 'hidden' : ''}>Effacer</button></div>${before != null ? `<p class="soft small">Ta note précédente : ${fr(before)}</p>` : ''}` : ''}
-  ${done && l?.end ? `<label class="when">${b.status === 'lu' ? 'Fini' : 'Abandonné'}<select data-ry="${l.id}">${whenOpts(l)}</select></label>` : ''}
+  ${done && l?.end ? whenBox(l.id, l.end, b.status === 'lu' ? 'Fini' : 'Abandonné') : ''}
   ${b.status === 'cours' ? `<div class="two">${field('page', 'Page actuelle', b.page, 'number', 'inputmode="numeric" min="1"')}${field('pages', 'Nombre de pages', b.pages, 'number', 'inputmode="numeric" min="1"')}</div>` : ''}
   ${done ? '' : `<h2>Résumé</h2>${sum}`}
   <h2>Commentaire</h2><textarea data-f="comment" class="grows" aria-label="Commentaire" placeholder="Ce que tu en as pensé">${esc(b.comment)}</textarea>
@@ -364,7 +380,7 @@ V.livre = id => {
   <div id="qf">${drafts[id] ? qForm(b, drafts[id]) : '<div class="row"><button class="btn alt" data-a="editq">Ajouter une citation</button></div>'}</div>
   ${done ? `<h2>Résumé</h2>${sum}` : ''}
   <h2>Listes</h2>${lists().length ? `<div class="row" style="margin-top:0">${lists().map(l => `<button class="chip" data-a="inlist" data-l="${l.id}" aria-pressed="${l.items.includes(b.id)}">${esc(l.name)}</button>`).join('')}</div>` : '<p class="soft">Crée une liste depuis l’onglet Listes pour y ranger ce livre.</p>'}
-  ${l ? `<h2>${b.readings.length > 1 ? 'Mes lectures de ce livre' : 'Dates de lecture'}</h2>${b.readings.map((r, i) => `<div class="reading" data-r="${r.id}">${b.readings.length > 1 ? `<div class="rate"><b>${i ? i + 1 + 'e' : '1re'} lecture</b>${r.rating != null ? stars(r.rating, 1) : ''}</div>` : ''}<div class="two"><label>Début<input type="date" max="${today()}" data-rf="start" value="${esc(r.start)}"></label><label>Fin<input type="date" max="${today()}" data-rf="end" value="${r.end.length > 4 ? esc(r.end) : ''}"></label></div>${r.end && (i < b.readings.length - 1 || !done) ? `<label>Ou seulement l’année<select data-ry="${r.id}">${yearOpts(r.end.slice(0, 4))}</select></label>` : ''}<button class="link" data-a="delread" data-r="${r.id}">Supprimer cette lecture</button></div>`).join('')}` : ''}
+  ${l ? `<h2>${b.readings.length > 1 ? 'Mes lectures de ce livre' : 'Dates de lecture'}</h2>${b.readings.map((r, i) => `<div class="reading" data-r="${r.id}">${b.readings.length > 1 ? `<div class="rate"><b>${i ? i + 1 + 'e' : '1re'} lecture</b>${r.rating != null ? stars(r.rating, 1) : ''}</div>` : ''}<div class="two"><label>Début, si tu veux<input type="date" max="${today()}" data-rf="start" value="${esc(r.start)}"></label>${r.end ? '' : `<label>Fin<input type="date" max="${today()}" data-rf="end" value=""></label>`}</div>${r.end && !(done && r === l) ? whenBox(r.id, r.end, r.stop ? 'Abandonné' : 'Fini') : ''}<button class="link" data-a="delread" data-r="${r.id}">Supprimer cette lecture</button></div>`).join('')}` : ''}
   ${b.status === 'lu' ? '<div class="row"><button class="btn alt" data-a="reread">Relire ce livre</button></div>' : ''}
   <details ${ui.openEdit === id ? 'open' : ''}><summary>Modifier la fiche</summary>${field('title', 'Titre', b.title)}${field('author', 'Auteur', b.author)}<div class="two">${field('pages', 'Pages', b.pages, 'number', 'inputmode="numeric" min="1"')}${field('isbn', 'ISBN', b.isbn, 'text', 'inputmode="numeric"')}</div>${field('reco', 'Conseillé par', b.reco)}
   ${/openapi\.bnf\.fr/.test(b.cover) ? `<p class="soft small" style="margin-top:12px">Couverture : Bibliothèque nationale de France, récupérée le ${new Date(b.coverAt || Date.now()).toLocaleDateString('fr-FR')}.</p>` : ''}
@@ -373,8 +389,8 @@ V.livre = id => {
 
 V.ajouter = lid => {
   const l = lid && (lid === 'alire' ? alire() : S.lists[lid]);
-  return `${l ? backLink(l.id === 'alire' ? '#/alire' : '#/liste/' + l.id, esc(l.name)) : ''}<div class="head"><h1>${l ? 'Ajouter à la liste' : 'Ajouter un livre'}</h1></div>
-  ${l ? '' : `<div class="seg" role="group" aria-label="Statut du livre ajouté">${['lire', 'cours', 'lu'].map(k => `<button data-a="addto" data-v="${k}" aria-pressed="${ui.addTo === k}">${STATUS[k]}</button>`).join('')}</div><label id="when" class="when" ${ui.addTo === 'lu' ? '' : 'hidden'}>Fini<select data-addwhen>${whenOpts({ end: ui.addWhen || today() })}</select></label>`}
+  return `${l ? backLink(l.id === 'alire' ? '#/alire' : '#/liste/' + l.id, esc(l.name)) : ''}${l ? '' : band('yel', 'Ajouter un livre')}${l ? '<div class="head"><h1>Ajouter à la liste</h1></div>' : ''}
+  ${l ? '' : `<div class="seg" role="group" aria-label="Statut du livre ajouté">${['lire', 'cours', 'lu'].map(k => `<button data-a="addto" data-v="${k}" aria-pressed="${ui.addTo === k}">${STATUS[k]}</button>`).join('')}</div><div id="when" ${ui.addTo === 'lu' ? '' : 'hidden'}>${whenBox('new', ui.addWhen || today())}</div>`}
   <form data-s="search" style="margin-top:14px"><input type="search" name="q" enterkeyhint="search" autocomplete="off" placeholder="Titre, auteur ou ISBN" aria-label="Titre, auteur ou ISBN" autocorrect="off" spellcheck="false" value="${esc(ui.sq || '')}"></form>
   <div class="row"><button class="btn alt" data-a="scan">Scanner le code-barres</button></div>
   <div id="scan"></div><div id="out" aria-live="polite"></div>
@@ -742,7 +758,10 @@ const A = {
   pick: e => { const x = ui.results[e.dataset.v]; placed(newBook({ title: x.title, author: x.author, pages: x.pages, cover: x.cover, isbn: x.isbn, ...(x.sum ? { sum: x.sum } : {}) }, parts()[1] ? 'lire' : ui.addTo)); },
   peek: async e => { const b = ui.results[e.dataset.v]; b.open = !b.open; showResults(); if (b.open && b.sum === undefined) { b.sumErr = 0; try { b.sum = await summary(b); } catch { b.sumErr = 1; } if (ui.results.includes(b)) showResults(); } },
   left: e => { ui.left = e.dataset.v; ui.gopen = null; render(true); },
-  gadd: e => gAdd(e.dataset.v),
+  gadd: e => gAdd(e.dataset.v), gnodate: e => gAdd(e.dataset.v, '0000'),
+  wmode: e => { const id = e.dataset.r, m = e.dataset.v; if (e.getAttribute('aria-pressed') === 'true') return; hideToast();
+    if (id === 'new') { const v = whenTo(id, ui.addWhen || today(), m); ui.addWhen = v === today() ? '' : v; $('#when').innerHTML = whenBox('new', v); return; }
+    const b = book(), r = b.readings.find(r => r.id === id); r.end = whenTo(id, r.end, m); if (r.end.length > 4 && r.start > r.end) r.start = ''; trail = null; touch(b); render(true); },
   gopen: async e => {
     const i = +e.dataset.v; ui.gopen = ui.gopen === i ? null : i; render(true); if (ui.gopen == null) return;
     const x = gItem(i), k = keyOf(x.t, x.a), fake = { id: 'g', title: x.t, author: x.a }, show = () => { const p = $('#gpeek'); if (p && ui.gopen === i) p.innerHTML = gpeek(gItem(i)); };
@@ -801,10 +820,10 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {
   const t = e.target, d = t.dataset, k = d.rf;
   if ('gy' in d) { if (t.value) gAdd(d.gy, t.value); return; }
-  if ('addwhen' in d) { ui.addWhen = t.value === today() ? '' : t.value; return; }
+  if (t.closest('[data-when=new]')) { if (t.value && t.value <= today()) ui.addWhen = t.value === today() ? '' : t.value; return; }
   if (d.f === 'page') { const b = book(); if (b.pages && b.page > b.pages) toast(`Ce livre a ${b.pages} pages. Corrige le total si ton édition en a plus.`); else if (b.page && b.page === b.pages) toast('Dernière page !', 'Marquer comme lu', () => finish(b)); return; }
   if (!('ry' in d) && !k) return;
-  hideToast(); const b = book(), r = b.readings.find(r => r.id === (d.ry || t.closest('[data-r]').dataset.r));
+  hideToast(); const b = book(), r = b.readings.find(r => r.id === (d.ry || t.closest('[data-when]')?.dataset.when || t.closest('[data-r]').dataset.r));
   if (d.ry) { r.end = t.value; if (r.end.length > 4 && r.start > r.end) r.start = ''; touch(b); t.blur(); render(true); return; }
   // date précise : on enregistre si elle tient debout, l'écran se met à jour quand on quitte le champ
   const v = t.value, start = k === 'start' ? v : r.start, end = k === 'end' ? v : r.end.length > 4 ? r.end : '';
